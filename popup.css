@@ -1,0 +1,36 @@
+:root {
+  color-scheme: light;
+  font-family: "Avenir Next", "PingFang SC", sans-serif;
+  background: #f7f4ed;
+  color: #27261f;
+}
+
+* { box-sizing: border-box; }
+body { width: 360px; margin: 0; background: linear-gradient(145deg, #fffdf7, #f0eadb); }
+.app { padding: 22px; }
+.eyebrow { margin: 0 0 5px; color: #a15d26; font-size: 11px; letter-spacing: .16em; }
+h1, h2, p { margin-top: 0; }
+h1 { margin-bottom: 5px; font-size: 27px; letter-spacing: -.04em; }
+h2 { margin: 0; font-size: 15px; }
+.status { min-height: 18px; margin-bottom: 18px; color: #727064; font-size: 12px; }
+.balance-card { padding: 17px; border: 1px solid #eadbc5; border-radius: 17px; background: #fffaf0; box-shadow: 0 8px 24px #aa86501c; }
+.balance-card span, .summary span { display: block; color: #777366; font-size: 12px; }
+.balance-card strong { display: block; margin-top: 4px; color: #a15d26; font-size: 30px; }
+.controls { margin: 18px 0; }
+label { display: flex; align-items: center; justify-content: space-between; color: #676357; font-size: 12px; }
+input { width: 76px; padding: 7px 8px; border: 1px solid #d8c9b1; border-radius: 8px; background: #fff; color: inherit; }
+.buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+button { padding: 9px 10px; border: 1px solid #d2c5af; border-radius: 9px; background: #fff; color: #454137; cursor: pointer; font: inherit; font-size: 12px; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+button.primary { border-color: #a15d26; background: #a15d26; color: #fff; }
+button.ghost { grid-column: 1 / -1; border-style: dashed; background: transparent; }
+.summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 20px; }
+.summary div { padding: 12px; border-radius: 12px; background: #ebe2d2; }
+.summary strong { display: block; overflow: hidden; margin-top: 4px; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; }
+.section-title { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+#updatedAt { color: #928b7d; font-size: 10px; }
+.prizes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.prizes li { display: flex; justify-content: space-between; padding: 8px 10px; border-radius: 8px; background: #fff; font-size: 12px; }
+.prizes .count { color: #a15d26; font-weight: 700; }
+.empty, .message { color: #928b7d; font-size: 12px; }
+.message { min-height: 16px; margin: 14px 0 0; }

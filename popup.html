@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HhanClub Lucky</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <p class="eyebrow">HHANCLUB / LUCKY</p>
+        <h1>自动抽奖</h1>
+        <p id="pageStatus" class="status">正在检查抽奖页面...</p>
+      </header>
+
+      <section class="balance-card">
+        <span>当前剩余憨豆</span>
+        <strong id="balance">--</strong>
+      </section>
+
+      <section class="controls">
+        <label>
+          抽奖间隔（秒）
+          <input id="interval" type="number" min="7" step="1" value="7" />
+        </label>
+        <div class="buttons">
+          <button id="start" class="primary">开始</button>
+          <button id="stop" disabled>停止</button>
+          <button id="clear" class="ghost">清空统计</button>
+        </div>
+      </section>
+
+      <section class="summary">
+        <div><span>已抽次数</span><strong id="total">0</strong></div>
+        <div><span>最近奖品</span><strong id="lastPrize">--</strong></div>
+      </section>
+
+      <section>
+        <div class="section-title"><h2>奖品统计</h2><span id="updatedAt"></span></div>
+        <ul id="prizes" class="prizes"><li class="empty">暂无统计</li></ul>
+      </section>
+
+      <p id="message" class="message" role="status"></p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>
