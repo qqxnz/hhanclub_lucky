@@ -54,6 +54,10 @@
     return decimals ? next.toFixed(decimals) : String(next);
   }
 
+  function balanceForStatus({ running, currentBalance, pageBalance }) {
+    return running ? currentBalance : (pageBalance ?? currentBalance);
+  }
+
   function classifyOutcome(value) {
     const text = cleanText(value);
     if (!text) return { type: "pending" };
@@ -75,5 +79,5 @@
     return "record";
   }
 
-  return { DRAW_COST, cleanText, emptyStats, normalizeStats, recordPrize, updateBalance, beanRewardFromPrize, calculateBalance, classifyOutcome, findLotteryButton, getCycleAction };
+  return { DRAW_COST, cleanText, emptyStats, normalizeStats, recordPrize, updateBalance, beanRewardFromPrize, calculateBalance, balanceForStatus, classifyOutcome, findLotteryButton, getCycleAction };
 });

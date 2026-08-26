@@ -8,16 +8,18 @@
 * { box-sizing: border-box; }
 body { width: 360px; margin: 0; background: linear-gradient(145deg, #fffdf7, #f0eadb); }
 .app { padding: 18px; }
+.topbar { display: grid; grid-template-columns: minmax(0, 1fr) 172px; gap: 12px; align-items: stretch; }
+.header-copy { min-width: 0; padding-top: 6px; }
 .eyebrow { margin: 0 0 5px; color: #a15d26; font-size: 11px; letter-spacing: .16em; }
 h1, h2, p { margin-top: 0; }
-h1 { margin-bottom: 5px; font-size: 27px; letter-spacing: -.04em; }
+h1 { margin-bottom: 5px; font-size: 25px; letter-spacing: -.04em; }
 h2 { margin: 0; font-size: 15px; }
-.status { min-height: 15px; margin-bottom: 12px; color: #727064; font-size: 12px; }
-.balance-card { padding: 10px 12px; border: 1px solid #eadbc5; border-radius: 13px; background: #fffaf0; box-shadow: 0 6px 18px #aa86501c; }
+.status { min-height: 15px; margin-bottom: 0; color: #727064; font-size: 12px; }
+.balance-card { min-height: 89px; padding: 10px 11px; border: 1px solid #eadbc5; border-radius: 13px; background: #fffaf0; box-shadow: 0 6px 18px #aa86501c; }
 .balance-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.balance-card span, .summary span { display: block; color: #777366; font-size: 12px; }
-.balance-card strong { display: block; margin-top: 2px; color: #a15d26; font-size: 24px; line-height: 1.1; }
-.refresh { padding: 5px 8px; border-color: #e2c9a8; color: #a15d26; font-size: 11px; }
+.balance-card span, .summary span { display: block; color: #777366; font-size: 11px; }
+.balance-card strong { display: block; overflow: hidden; margin-top: 8px; color: #a15d26; text-overflow: ellipsis; white-space: nowrap; font-size: 22px; line-height: 1.1; }
+.refresh { padding: 4px 6px; border-color: #e2c9a8; color: #a15d26; font-size: 10px; }
 .controls { margin: 18px 0; }
 label { display: flex; align-items: center; justify-content: space-between; color: #676357; font-size: 12px; }
 input { width: 76px; padding: 7px 8px; border: 1px solid #d8c9b1; border-radius: 8px; background: #fff; color: inherit; }

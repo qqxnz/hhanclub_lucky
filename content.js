@@ -132,8 +132,6 @@ async function drawOnce() {
     return;
   }
 
-  state.balance = readBalance() ?? state.balance;
-  if (state.balance != null) await updateStoredBalance(state.balance);
   const previousBalance = state.balance;
   const recordCount = document.querySelectorAll("#lucky-details-table-info .lucky-details-win").length;
   button.click();
@@ -179,7 +177,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     state.balance = readBalance();
     updateStoredBalance(state.balance).then(() => sendResponse({ ok: true, balance: state.balance }));
   } else if (message.type === "GET_STATUS") {
-    state.balance = readBalance();
+    const pageBalance = readBalance();
+    state.balance = CORE.balanceForStatus({ running: state.running, currentBalance: state.balance, pageBalance });
     sendResponse({ running: state.running, balance: state.balance, stopReason: state.stopReason });
   }
   return true;

@@ -112,7 +112,7 @@ chrome.runtime.onMessage.addListener((message) => {
     renderStats(message.payload.stats);
     $("balance").textContent = message.payload.balance ?? "--";
     $("message").textContent = message.payload.stopReason || (message.type === "DRAW_STOPPED" ? "自动抽奖已停止" : "");
-    refresh();
+    if (message.type === "DRAW_STOPPED") refresh();
   }
   if (message.type === "BACKGROUND_PAGE_READY") {
     if (message.payload.balance != null) $("balance").textContent = message.payload.balance;

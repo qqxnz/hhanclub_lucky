@@ -31,6 +31,12 @@ test("中奖憨豆会实时回补当前余额", () => {
   assert.equal(core.beanRewardFromPrize("魔力 5000"), 0);
   assert.equal(core.calculateBalance("7820069.0", "憨豆：100"), "7818169.0");
   assert.equal(core.calculateBalance("7820069.0", "魔力 5000"), "7818069.0");
+  assert.equal(core.calculateBalance(core.calculateBalance("10000.0", "魔力 100"), "憨豆 100"), "6100.0");
+});
+
+test("运行中状态读取保留计算余额，空闲时读取页面余额", () => {
+  assert.equal(core.balanceForStatus({ running: true, currentBalance: "7800.0", pageBalance: "9800.0" }), "7800.0");
+  assert.equal(core.balanceForStatus({ running: false, currentBalance: "7800.0", pageBalance: "9800.0" }), "9800.0");
 });
 
 test("连续抽奖状态只在明确失败时停止", () => {
