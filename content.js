@@ -1,68 +1,94 @@
+const CORE = globalThis.HhanLuckyCore;
 const state = { running: false, intervalMs: 7000, timer: null, balance: null, stopReason: null };
-const DEFAULT_STATS = { totalCount: 0, prizes: {}, lastPrize: "", lastBalance: null, updatedAt: 0 };
 
-function cleanText(value) { return String(value || "").replace(/\s+/g, " ").trim(); }
+if (!CORE) throw new Error("HhanClub Lucky 核心脚本未加载");
 
 function visibleText(element) {
-  if (!element || element.offsetParent === null) return "";
-  return cleanText(element.textContent);
+  if (!element) return "";
+  const style = getComputedStyle(element);
+  if (style.display === "none" || style.visibility === "hidden" || !element.getClientRects().length) return "";
+  return CORE.cleanText(element.textContent);
 }
 
-function readBalance() {
-  const candidates = [...document.querySelectorAll("body *")]
-    .filter((element) => visibleText(element).includes("憨豆") && element.children.length <= 2)
-    .map(visibleText);
-  const text = candidates.sort((a, b) => a.length - b.length)[0] || "";
-  const match = text.match(/憨豆[^\d]*([\d,]+)/);
+function parseBalance(value) {
+  const match = CORE.cleanText(value).match(/(?:^|\s)(\d[\d,]*(?:\.\d+)?)(?:\s|$)/);
   return match ? match[1].replace(/,/g, "") : null;
 }
 
-function findDrawButton() {
-  return document.querySelector("#lotteryButton, [id*=lotteryButton], button[name*=lottery], button");
+function readBalance() {
+  const headerBalance = document.querySelector(".head-user .bean-number, .head-user [class*=bean-number]");
+  const directBalance = parseBalance(visibleText(headerBalance));
+  if (directBalance != null) return directBalance;
+
+  const beanIcon = document.querySelector('img[src*="bean_icon"]');
+  const header = beanIcon?.closest(".head-user") || beanIcon?.parentElement;
+  const iconBalance = parseBalance(visibleText(header));
+  if (iconBalance != null) return iconBalance;
+
+  const candidates = [...document.querySelectorAll("body *")]
+    .filter((element) => visibleText(element).includes("憨豆") && element.children.length <= 2)
+    .map(visibleText);
+  return parseBalance((candidates.sort((a, b) => a.length - b.length)[0] || "").replace(/^憨豆\s*/, ""));
 }
 
-function findResultText() {
-  const selectors = [".layui-layer-content", ".modal-body", ".modal-content", ".swal2-html-container", "[role=dialog]"];
-  for (const selector of selectors) {
-    const text = [...document.querySelectorAll(selector)].map(visibleText).find((value) => value && !/不要重复点击/.test(value));
-    if (text) return text;
-  }
-  return "";
+function getDialogText() {
+  return visibleText(document.querySelector("#open-window"));
 }
 
-async function waitForResult(previousText) {
-  const deadline = Date.now() + 12000;
-  while (Date.now() < deadline) {
-    const text = findResultText();
-    if (text && text !== previousText) return text;
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  return "";
+function waitForOutcome(previousRecordCount) {
+  return new Promise((resolve) => {
+    const dialog = document.querySelector("#open-window");
+    const recordContainer = document.querySelector("#lucky-details-table-info");
+    let settled = false;
+    let timeoutId;
+
+    const finish = (outcome) => {
+      if (settled) return;
+      settled = true;
+      observer.disconnect();
+      clearTimeout(timeoutId);
+      resolve(outcome);
+    };
+
+    const inspect = () => {
+      const dialogOutcome = CORE.classifyOutcome(getDialogText());
+      if (dialogOutcome.type !== "pending") return finish(dialogOutcome);
+
+      const records = document.querySelectorAll("#lucky-details-table-info .lucky-details-win");
+      if (records.length > previousRecordCount) {
+        const prize = CORE.cleanText(records[0]?.textContent);
+        if (prize) return finish({ type: "success", prize });
+      }
+    };
+
+    const observer = new MutationObserver(inspect);
+    if (dialog) observer.observe(dialog, { attributes: true, attributeFilter: ["style"], childList: true, subtree: true });
+    if (recordContainer) observer.observe(recordContainer, { childList: true, subtree: true });
+    timeoutId = setTimeout(() => finish({ type: "pending" }), 35000);
+  });
 }
 
-function prizeFromText(text) {
-  const cleaned = cleanText(text);
-  if (!cleaned) return null;
-  if (/不能|不足|失败|重复点击|登录|错误/.test(cleaned)) return null;
-  const match = cleaned.match(/(?:恭喜|获得|奖品)[：: ]*(.+)/);
-  return cleanText(match ? match[1] : cleaned).slice(0, 100) || null;
+async function getStats() {
+  const { stats = CORE.emptyStats() } = await chrome.storage.local.get("stats");
+  return CORE.normalizeStats(stats);
 }
 
 async function updateStats(prize, balance) {
-  const { stats = DEFAULT_STATS } = await chrome.storage.local.get("stats");
-  const next = { ...DEFAULT_STATS, ...stats, prizes: { ...(stats.prizes || {}) } };
-  next.totalCount += 1;
-  next.prizes[prize] = (next.prizes[prize] || 0) + 1;
-  next.lastPrize = prize;
-  next.lastBalance = balance;
-  next.updatedAt = Date.now();
+  const next = CORE.recordPrize(await getStats(), prize, balance);
   await chrome.storage.local.set({ stats: next, running: true });
   return next;
 }
 
-async function notify(type, stats, stopReason = null) {
-  const payload = { stats, balance: state.balance, stopReason };
-  chrome.runtime.sendMessage({ type, payload }).catch(() => {});
+async function notify(type, stats, message = null) {
+  chrome.runtime.sendMessage({ type, payload: { stats, balance: state.balance, stopReason: message } }).catch(() => {});
+}
+
+function scheduleNext(delay = state.intervalMs) {
+  if (state.running) state.timer = setTimeout(drawOnce, delay);
+}
+
+async function reportStatus(message) {
+  await notify("DRAW_STATUS", await getStats(), message);
 }
 
 async function stop(reason) {
@@ -70,33 +96,38 @@ async function stop(reason) {
   state.stopReason = reason || null;
   clearTimeout(state.timer);
   await chrome.storage.local.set({ running: false });
-  const { stats = DEFAULT_STATS } = await chrome.storage.local.get("stats");
-  await notify("DRAW_STOPPED", stats, state.stopReason);
+  await notify("DRAW_STOPPED", await getStats(), state.stopReason);
 }
 
 async function drawOnce() {
-  const button = findDrawButton();
-  if (!button || button.disabled || button.getAttribute("aria-disabled") === "true") {
-    await stop("抽奖按钮不可用，可能已经不能继续抽奖");
+  const button = CORE.findLotteryButton(document);
+  if (!button) {
+    await reportStatus("未找到抽奖按钮，正在等待页面加载");
+    scheduleNext(1000);
     return;
   }
-  const previousText = findResultText();
+
+  const recordCount = document.querySelectorAll("#lucky-details-table-info .lucky-details-win").length;
   button.click();
-  const resultText = await waitForResult(previousText);
+  const outcome = await waitForOutcome(recordCount);
   const balance = readBalance();
-  if (/不要重复点击|不能|不足|登录|失败/.test(resultText)) {
-    await stop(resultText.slice(0, 120));
+  const action = CORE.getCycleAction({ running: state.running, hasButton: Boolean(button), outcome: outcome.type });
+
+  if (action === "idle") return;
+  if (action === "stop") {
+    await stop(outcome.message);
     return;
   }
-  const prize = prizeFromText(resultText);
-  if (!prize) {
-    await stop("未能识别抽奖结果，已停止以避免重复操作");
+  if (action === "retry") {
+    state.balance = balance;
+    await reportStatus("本轮结果未返回，将继续尝试");
+    scheduleNext();
     return;
   }
+
   state.balance = balance;
-  const stats = await updateStats(prize, balance);
-  await notify("DRAW_PROGRESS", stats);
-  if (state.running) state.timer = setTimeout(drawOnce, state.intervalMs);
+  await notify("DRAW_PROGRESS", await updateStats(outcome.prize, balance));
+  scheduleNext();
 }
 
 async function start(intervalMs) {
@@ -111,7 +142,13 @@ async function start(intervalMs) {
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "START_DRAWING") start(message.intervalMs).then(() => sendResponse({ ok: true }));
   else if (message.type === "STOP_DRAWING") stop("用户已停止").then(() => sendResponse({ ok: true }));
-  else if (message.type === "GET_STATUS") sendResponse({ running: state.running, balance: state.balance, stopReason: state.stopReason });
+  else if (message.type === "REFRESH_BALANCE") {
+    state.balance = readBalance();
+    sendResponse({ ok: true, balance: state.balance });
+  } else if (message.type === "GET_STATUS") {
+    state.balance = readBalance();
+    sendResponse({ running: state.running, balance: state.balance, stopReason: state.stopReason });
+  }
   return true;
 });
 

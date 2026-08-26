@@ -12,7 +12,7 @@
   "content_scripts": [
     {
       "matches": ["https://hhanclub.net/lucky.php"],
-      "js": ["content.js"],
+      "js": ["draw-core.js", "content.js"],
       "run_at": "document_idle"
     }
   ]

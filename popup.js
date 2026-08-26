@@ -1,14 +1,20 @@
-const DEFAULT_STATS = { totalCount: 0, prizes: {}, lastPrize: "", lastBalance: null, updatedAt: 0 };
+const DRAW_COST = 2000;
+const DEFAULT_STATS = { totalCount: 0, spentBeans: 0, prizes: {}, lastPrize: "", lastBalance: null, updatedAt: 0 };
 
 const $ = (id) => document.getElementById(id);
 
 function renderStats(stats) {
-  $("total").textContent = stats.totalCount || 0;
-  $("lastPrize").textContent = stats.lastPrize || "--";
-  $("balance").textContent = stats.lastBalance ?? "--";
-  $("updatedAt").textContent = stats.updatedAt ? new Date(stats.updatedAt).toLocaleTimeString() : "";
+  const source = stats || {};
+  const normalized = { ...DEFAULT_STATS, ...source };
+  const totalCount = Number(normalized.totalCount) || 0;
+  const spentBeans = source.spentBeans == null ? totalCount * DRAW_COST : normalized.spentBeans;
+  $("total").textContent = totalCount;
+  $("spent").textContent = spentBeans;
+  $("lastPrize").textContent = normalized.lastPrize || "--";
+  $("balance").textContent = normalized.lastBalance ?? "--";
+  $("updatedAt").textContent = normalized.updatedAt ? new Date(normalized.updatedAt).toLocaleTimeString() : "";
 
-  const entries = Object.entries(stats.prizes || {}).sort((a, b) => b[1] - a[1]);
+  const entries = Object.entries(normalized.prizes || {}).sort((a, b) => b[1] - a[1]);
   $("prizes").innerHTML = entries.length
     ? entries.map(([name, count]) => `<li><span>${escapeHtml(name)}</span><span class="count">${count}</span></li>`).join("")
     : '<li class="empty">暂无统计</li>';
@@ -31,6 +37,27 @@ async function sendToPage(message) {
   return chrome.tabs.sendMessage(tab.id, message);
 }
 
+async function refreshBalance() {
+  const button = $("refreshBalance");
+  button.disabled = true;
+  button.textContent = "刷新中...";
+  try {
+    const status = await sendToPage({ type: "REFRESH_BALANCE" });
+    if (!status) throw new Error("请刷新抽奖页面后再试");
+    if (status.balance == null) throw new Error("未读取到页面余额");
+    $("balance").textContent = status.balance;
+    $("message").textContent = "余额已刷新";
+  } catch (error) {
+    const message = error.message || "余额刷新失败";
+    $("message").textContent = /message port closed|Receiving end does not exist/i.test(message)
+      ? "请刷新抽奖页面后再试"
+      : message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "刷新余额";
+  }
+}
+
 async function refresh() {
   const data = await chrome.storage.local.get({ stats: DEFAULT_STATS, running: false });
   renderStats(data.stats);
@@ -46,6 +73,8 @@ async function refresh() {
     $("stop").disabled = true;
   }
 }
+
+$("refreshBalance").addEventListener("click", refreshBalance);
 
 $("start").addEventListener("click", async () => {
   const intervalMs = Math.max(7, Number($("interval").value) || 7) * 1000;
@@ -68,7 +97,7 @@ $("clear").addEventListener("click", async () => {
 });
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (["DRAW_PROGRESS", "DRAW_STOPPED"].includes(message.type)) {
+  if (["DRAW_PROGRESS", "DRAW_STOPPED", "DRAW_STATUS"].includes(message.type)) {
     renderStats(message.payload.stats);
     $("balance").textContent = message.payload.balance ?? "--";
     $("message").textContent = message.payload.stopReason || (message.type === "DRAW_STOPPED" ? "自动抽奖已停止" : "");

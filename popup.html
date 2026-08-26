@@ -15,7 +15,10 @@
       </header>
 
       <section class="balance-card">
-        <span>当前剩余憨豆</span>
+        <div class="balance-heading">
+          <span>当前剩余憨豆</span>
+          <button id="refreshBalance" class="refresh" type="button">刷新余额</button>
+        </div>
         <strong id="balance">--</strong>
       </section>
 
@@ -33,6 +36,7 @@
 
       <section class="summary">
         <div><span>已抽次数</span><strong id="total">0</strong></div>
+        <div><span>累计消耗憨豆</span><strong id="spent">0</strong></div>
         <div><span>最近奖品</span><strong id="lastPrize">--</strong></div>
       </section>
 
