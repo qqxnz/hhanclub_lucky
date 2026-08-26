@@ -42,11 +42,10 @@ async function refreshBalance() {
   button.disabled = true;
   button.textContent = "刷新中...";
   try {
-    const status = await sendToPage({ type: "REFRESH_BALANCE" });
-    if (!status) throw new Error("请刷新抽奖页面后再试");
-    if (status.balance == null) throw new Error("未读取到页面余额");
-    $("balance").textContent = status.balance;
-    $("message").textContent = "余额已刷新";
+    const tab = await getActiveTab();
+    const response = await chrome.runtime.sendMessage({ type: "REFRESH_BALANCE_PAGE", tabId: tab?.id });
+    if (!response?.ok) throw new Error(response?.error || "余额刷新失败");
+    $("message").textContent = response.created ? "已打开抽奖页面，正在读取余额" : "正在刷新页面并读取余额";
   } catch (error) {
     const message = error.message || "余额刷新失败";
     $("message").textContent = /message port closed|Receiving end does not exist/i.test(message)
@@ -59,18 +58,23 @@ async function refreshBalance() {
 }
 
 async function refresh() {
-  const data = await chrome.storage.local.get({ stats: DEFAULT_STATS, running: false });
+  const data = await chrome.storage.local.get({ stats: DEFAULT_STATS, running: false, pendingAction: null });
   renderStats(data.stats);
-  $("start").disabled = data.running;
-  $("stop").disabled = !data.running;
+  const pending = data.pendingAction?.mode === "start";
+  $("start").disabled = data.running || pending;
+  $("stop").disabled = !data.running && !pending;
+  $("refreshBalance").disabled = data.running || pending;
+  if (pending) $("pageStatus").textContent = "正在刷新抽奖页面...";
   try {
     const status = await sendToPage({ type: "GET_STATUS" });
     $("pageStatus").textContent = status.running ? "正在自动抽奖" : "抽奖页面已就绪";
     if (status.balance != null) $("balance").textContent = status.balance;
   } catch (error) {
     $("pageStatus").textContent = error.message;
-    $("start").disabled = true;
-    $("stop").disabled = true;
+    if (!pending) {
+      $("start").disabled = true;
+      $("stop").disabled = true;
+    }
   }
 }
 
@@ -79,14 +83,21 @@ $("refreshBalance").addEventListener("click", refreshBalance);
 $("start").addEventListener("click", async () => {
   const intervalMs = Math.max(7, Number($("interval").value) || 7) * 1000;
   try {
-    await sendToPage({ type: "START_DRAWING", intervalMs });
-    $("message").textContent = "已开始自动抽奖";
+    const tab = await getActiveTab();
+    const response = await chrome.runtime.sendMessage({ type: "START_AFTER_RELOAD", tabId: tab?.id, intervalMs });
+    if (!response?.ok) throw new Error(response?.error || "启动失败");
+    $("message").textContent = "正在刷新抽奖页面并启动";
     await refresh();
   } catch (error) { $("message").textContent = error.message; }
 });
 
 $("stop").addEventListener("click", async () => {
-  try { await sendToPage({ type: "STOP_DRAWING" }); await refresh(); }
+  try {
+    const tab = await getActiveTab();
+    await chrome.runtime.sendMessage({ type: "CANCEL_PENDING_START", tabId: tab?.id });
+    await sendToPage({ type: "STOP_DRAWING" }).catch(() => {});
+    await refresh();
+  }
   catch (error) { $("message").textContent = error.message; }
 });
 
@@ -97,10 +108,19 @@ $("clear").addEventListener("click", async () => {
 });
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (["DRAW_PROGRESS", "DRAW_STOPPED", "DRAW_STATUS"].includes(message.type)) {
+  if (["DRAW_PROGRESS", "DRAW_STOPPED", "DRAW_STATUS", "DRAW_BALANCE"].includes(message.type)) {
     renderStats(message.payload.stats);
     $("balance").textContent = message.payload.balance ?? "--";
     $("message").textContent = message.payload.stopReason || (message.type === "DRAW_STOPPED" ? "自动抽奖已停止" : "");
+    refresh();
+  }
+  if (message.type === "BACKGROUND_PAGE_READY") {
+    if (message.payload.balance != null) $("balance").textContent = message.payload.balance;
+    $("message").textContent = message.payload.mode === "refresh" ? "余额已刷新" : "自动抽奖已启动";
+    refresh();
+  }
+  if (message.type === "BACKGROUND_PAGE_ERROR") {
+    $("message").textContent = message.payload.message;
     refresh();
   }
 });

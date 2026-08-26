@@ -26,6 +26,13 @@ test("成功奖品按 2000 憨豆累计消耗，并兼容旧统计", () => {
   assert.deepEqual(core.emptyStats(), { totalCount: 0, spentBeans: 0, prizes: {}, lastPrize: "", lastBalance: null, updatedAt: 0 });
 });
 
+test("中奖憨豆会实时回补当前余额", () => {
+  assert.equal(core.beanRewardFromPrize("憨豆 100"), 100);
+  assert.equal(core.beanRewardFromPrize("魔力 5000"), 0);
+  assert.equal(core.calculateBalance("7820069.0", "憨豆：100"), "7818169.0");
+  assert.equal(core.calculateBalance("7820069.0", "魔力 5000"), "7818069.0");
+});
+
 test("连续抽奖状态只在明确失败时停止", () => {
   assert.equal(core.getCycleAction({ running: true, outcome: "success" }), "record");
   assert.equal(core.getCycleAction({ running: true, outcome: "pending" }), "retry");

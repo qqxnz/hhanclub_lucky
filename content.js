@@ -79,6 +79,12 @@ async function updateStats(prize, balance) {
   return next;
 }
 
+async function updateStoredBalance(balance) {
+  const next = CORE.updateBalance(await getStats(), balance);
+  await chrome.storage.local.set({ stats: next });
+  return next;
+}
+
 async function notify(type, stats, message = null) {
   chrome.runtime.sendMessage({ type, payload: { stats, balance: state.balance, stopReason: message } }).catch(() => {});
 }
@@ -89,6 +95,25 @@ function scheduleNext(delay = state.intervalMs) {
 
 async function reportStatus(message) {
   await notify("DRAW_STATUS", await getStats(), message);
+}
+
+async function closeResultDialog() {
+  const closeButton = document.querySelector("#open-window .tips button");
+  if (!closeButton || !getDialogText()) return;
+  closeButton.click();
+  await new Promise((resolve) => setTimeout(resolve, 100));
+}
+
+async function correctBalanceAfterDraw(previousBalance) {
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    const actualBalance = readBalance();
+    if (actualBalance != null && actualBalance !== previousBalance) {
+      state.balance = actualBalance;
+      await notify("DRAW_BALANCE", await updateStoredBalance(actualBalance));
+      return;
+    }
+  }
 }
 
 async function stop(reason) {
@@ -107,10 +132,12 @@ async function drawOnce() {
     return;
   }
 
+  state.balance = readBalance() ?? state.balance;
+  if (state.balance != null) await updateStoredBalance(state.balance);
+  const previousBalance = state.balance;
   const recordCount = document.querySelectorAll("#lucky-details-table-info .lucky-details-win").length;
   button.click();
   const outcome = await waitForOutcome(recordCount);
-  const balance = readBalance();
   const action = CORE.getCycleAction({ running: state.running, hasButton: Boolean(button), outcome: outcome.type });
 
   if (action === "idle") return;
@@ -119,14 +146,18 @@ async function drawOnce() {
     return;
   }
   if (action === "retry") {
-    state.balance = balance;
+    state.balance = readBalance() ?? state.balance;
+    if (state.balance != null) await updateStoredBalance(state.balance);
     await reportStatus("本轮结果未返回，将继续尝试");
     scheduleNext();
     return;
   }
 
-  state.balance = balance;
-  await notify("DRAW_PROGRESS", await updateStats(outcome.prize, balance));
+  state.balance = CORE.calculateBalance(previousBalance, outcome.prize);
+  const stats = await updateStats(outcome.prize, state.balance);
+  await closeResultDialog();
+  await notify("DRAW_PROGRESS", stats);
+  correctBalanceAfterDraw(previousBalance);
   scheduleNext();
 }
 
@@ -135,6 +166,8 @@ async function start(intervalMs) {
   state.running = true;
   state.intervalMs = Math.max(7000, Number(intervalMs) || 7000);
   state.stopReason = null;
+  state.balance = readBalance();
+  if (state.balance != null) await updateStoredBalance(state.balance);
   await chrome.storage.local.set({ running: true });
   drawOnce();
 }
@@ -144,7 +177,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   else if (message.type === "STOP_DRAWING") stop("用户已停止").then(() => sendResponse({ ok: true }));
   else if (message.type === "REFRESH_BALANCE") {
     state.balance = readBalance();
-    sendResponse({ ok: true, balance: state.balance });
+    updateStoredBalance(state.balance).then(() => sendResponse({ ok: true, balance: state.balance }));
   } else if (message.type === "GET_STATUS") {
     state.balance = readBalance();
     sendResponse({ running: state.running, balance: state.balance, stopReason: state.stopReason });

@@ -36,6 +36,24 @@
     return next;
   }
 
+  function updateBalance(stats, balance) {
+    return { ...normalizeStats(stats), lastBalance: balance, updatedAt: Date.now() };
+  }
+
+  function beanRewardFromPrize(prize) {
+    const match = cleanText(prize).match(/憨豆\s*[：:]?\s*([\d,]+(?:\.\d+)?)/);
+    return match ? Number(match[1].replace(/,/g, "")) : 0;
+  }
+
+  function calculateBalance(balance, prize) {
+    const source = String(balance || "").replace(/,/g, "");
+    const current = Number(source);
+    if (!Number.isFinite(current)) return balance;
+    const next = current - DRAW_COST + beanRewardFromPrize(prize);
+    const decimals = source.includes(".") ? source.split(".")[1].length : 0;
+    return decimals ? next.toFixed(decimals) : String(next);
+  }
+
   function classifyOutcome(value) {
     const text = cleanText(value);
     if (!text) return { type: "pending" };
@@ -57,5 +75,5 @@
     return "record";
   }
 
-  return { DRAW_COST, cleanText, emptyStats, normalizeStats, recordPrize, classifyOutcome, findLotteryButton, getCycleAction };
+  return { DRAW_COST, cleanText, emptyStats, normalizeStats, recordPrize, updateBalance, beanRewardFromPrize, calculateBalance, classifyOutcome, findLotteryButton, getCycleAction };
 });

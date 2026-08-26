@@ -3,11 +3,14 @@
   "name": "HhanClub Lucky",
   "version": "1.0.0",
   "description": "自动执行 HhanClub 抽奖并统计奖品和剩余憨豆。",
-  "permissions": ["storage", "activeTab"],
+  "permissions": ["storage", "activeTab", "tabs"],
   "host_permissions": ["https://hhanclub.net/*"],
   "action": {
     "default_title": "HhanClub Lucky",
     "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
   },
   "content_scripts": [
     {
